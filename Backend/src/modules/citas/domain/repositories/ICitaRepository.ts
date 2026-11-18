@@ -7,8 +7,6 @@ import { Cita } from '../entities/cita.entity';
 export interface ICitaRepository {
     save(cita: Cita): Promise<Cita>;
 
-    findByUsuario(idUsuario: number): Promise<Cita[]>;
-
     /**
      * Citas del paciente CON datos enriquecidos (fecha, hora,
      * especialidad, médico) para mostrar en el dashboard y mis-citas.

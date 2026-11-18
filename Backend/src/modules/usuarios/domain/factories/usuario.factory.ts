@@ -66,7 +66,7 @@ export class UsuarioFactory {
             data.nombres,
             data.apellidos,
             data.telefono,
-            data.fecha_nacimiento ? new Date(data.fecha_nacimiento) : null,
+            data.fecha_nacimiento ? new Date(`${data.fecha_nacimiento}T00:00:00`) : null, // hora local (D-18)
             data.direccion ?? null,
             data.genero,
             0,                                                  // inasistencias
@@ -167,7 +167,7 @@ export class UsuarioFactory {
             data.nombres,
             data.apellidos,
             null,                                                // telefono (no aplica)
-            data.fecha_nacimiento ? new Date(data.fecha_nacimiento) : null,
+            data.fecha_nacimiento ? new Date(`${data.fecha_nacimiento}T00:00:00`) : null, // hora local (D-18)
             null,                                                // direccion (no aplica)
             null,                                                // genero (no aplica)
             0,                                                   // inasistencias

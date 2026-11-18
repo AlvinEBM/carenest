@@ -10,6 +10,7 @@ import { HorarioModel } from '../models/horario.model';
 import { ICitaRepository } from '../../domain/repositories/ICitaRepository';
 import { Cita } from '../../domain/entities/cita.entity';
 import { CitaMapping } from '../mapping/cita.mapping';
+import { fechaBDaTexto } from '../../../../shared/utils/fecha';
 import { NotificacionModel } from '../../../notificaciones/infrastructure/models/notificacion.model';
 
 // Helper: convierte una fecha de BD a "YYYY-MM-DD" en hora LOCAL
@@ -39,14 +40,6 @@ export class CitaRepository implements ICitaRepository {
         const model = CitaMapping.toModel(cita);
         const saved = await this.repo.save(model);
         return CitaMapping.toDomain(saved);
-    }
-
-    async findByUsuario(idUsuario: number): Promise<Cita[]> {
-        const models = await this.repo.find({
-            where: { id_usuario: idUsuario },
-            order: { fecha_registro: 'DESC' },
-        });
-        return models.map(m => CitaMapping.toDomain(m));
     }
 
     // ============================================================
@@ -255,7 +248,9 @@ export class CitaRepository implements ICitaRepository {
         const r = rows[0];
         return {
             cuenta_bloqueada: !!r.cuenta_bloqueada,
-            fecha_bloqueo: r.fecha_bloqueo ? String(r.fecha_bloqueo).slice(0, 10) : null,
+            // MySQL devuelve DATE como objeto Date: String(Date).slice(0, 10) daba "Mon Nov 16"
+            // y el cálculo de días salía NaN (defecto D-17). fechaBDaTexto normaliza ambos casos.
+            fecha_bloqueo: fechaBDaTexto(r.fecha_bloqueo),
             inasistencias: Number(r.inasistencias ?? 0),
             cancelaciones: Number(r.cancelaciones ?? 0),
         };

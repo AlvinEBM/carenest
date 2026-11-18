@@ -29,14 +29,15 @@ module.exports = {
             globalSetup: '<rootDir>/tests/helpers/globalSetup.ts',
         },
     ],
+    // Cobertura de TODO el código fuente (igual que SonarQube).
+    // Solo se excluye el arranque del servidor y la programación de
+    // los cron: no tienen lógica propia (la lógica que ejecutan está en
+    // los servicios, que sí se prueban). Las mismas exclusiones están
+    // en sonar-project.properties (sonar.coverage.exclusions).
     collectCoverageFrom: [
-        'src/modules/medicos/**/*.ts',
-        'src/modules/pagos/**/*.ts',
-        'src/modules/citas/domain/**/*.ts',
-        'src/modules/administracion/application/**/*.ts',
-        'src/shared/**/*.ts',
-        '!src/shared/cron/**',
-        '!src/**/*.model.ts',
+        'src/**/*.ts',
+        '!src/main.ts',
+        '!src/jobs/**',
     ],
     coverageReporters: ['text-summary', 'html', 'lcov'],
 };

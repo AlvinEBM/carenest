@@ -2,9 +2,10 @@
 // CAPA: Infrastructure / Repositories
 // Implementación de IHorarioRepository usando TypeORM.
 //
-// CAMBIO (Enfoque A1): además de los métodos originales, agrega
-// la capacidad de buscar/crear un horario puntual al momento de
-// reservar (los horarios ya no están pre-cargados en la BD).
+// Busca, crea y ocupa el horario puntual al momento de reservar
+// (los horarios no están pre-cargados en la BD).
+// Se eliminaron findDisponibles, marcarNoDisponible y
+// obtenerMedicoDeEspecialidad: ya no se usaban (código muerto).
 //
 // IMPORTANTE: la fecha se maneja como STRING "YYYY-MM-DD" para
 // evitar el desfase de un día que causaba new Date() al convertir
@@ -14,39 +15,15 @@ import { Repository } from 'typeorm';
 
 import { AppDataSource } from '../../../../config/datasource';
 import { HorarioModel } from '../models/horario.model';
-import { MedicoModel } from '../models/medico.model';
 import { IHorarioRepository } from '../../domain/repositories/IHorarioRepository';
 import { Horario } from '../../domain/entities/horario.entity';
 import { HorarioMapping } from '../mapping/horario.mapping';
 
 export class HorarioRepository implements IHorarioRepository {
     private repo: Repository<HorarioModel>;
-    private medicoRepo: Repository<MedicoModel>;
 
     constructor() {
         this.repo = AppDataSource.getRepository(HorarioModel);
-        this.medicoRepo = AppDataSource.getRepository(MedicoModel);
-    }
-
-    /**
-     * (Método original - se mantiene por compatibilidad)
-     * Devuelve horarios disponibles ya existentes en BD.
-     */
-    async findDisponibles(
-        fecha: string,
-        idEspecialidad: number,
-    ): Promise<Horario[]> {
-        const models = await this.repo
-            .createQueryBuilder('h')
-            .innerJoin('medicos', 'm', 'm.id_medico = h.id_medico')
-            .where('h.fecha = :fecha', { fecha })
-            .andWhere('m.id_especialidad = :idEsp', { idEsp: idEspecialidad })
-            .andWhere('h.disponible = TRUE')
-            .andWhere('(h.hora < "12:00:00" OR h.hora >= "13:00:00")')
-            .orderBy('h.hora', 'ASC')
-            .getMany();
-
-        return models.map(m => HorarioMapping.toDomain(m));
     }
 
     async findById(id: number): Promise<Horario | null> {
@@ -55,13 +32,6 @@ export class HorarioRepository implements IHorarioRepository {
         });
         if (!model) return null;
         return HorarioMapping.toDomain(model);
-    }
-
-    async marcarNoDisponible(id: number): Promise<void> {
-        await this.repo.update(
-            { id_horario: id },
-            { disponible: false },
-        );
     }
 
     // Ocupa un horario que quedó libre por una cancelación.
@@ -73,15 +43,6 @@ export class HorarioRepository implements IHorarioRepository {
             { disponible: false },
         );
         return (r.affected ?? 0) === 1;
-    }
-
-    // ============================================================
-    // NUEVO (Enfoque A1): obtener el médico de una especialidad
-    // ============================================================
-    async obtenerMedicoDeEspecialidad(idEspecialidad: number): Promise<MedicoModel | null> {
-        return this.medicoRepo.findOne({
-            where: { id_especialidad: idEspecialidad },
-        });
     }
 
     // ============================================================
