@@ -114,6 +114,9 @@ describe('Casos de error y seguridad', () => {
         simularMercadoPago(null);
         const reintento = await request(app).post('/pagos/preferencia').set('Authorization', `Bearer ${tJuan}`).send({ id_cita: idCita });
         expect(reintento.status).toBe(201);
+        expect(reintento.body.id_pago).toBe(p1.id_pago); // mismo registro, ahora PENDIENTE otra vez
+        const filas = await sql('SELECT estado FROM pagos WHERE id_cita = ?', [idCita]);
+        expect(filas).toEqual([{ estado: 'PENDIENTE' }]);
     });
 
     test('PI-PAG-08 [A01] otro paciente intenta pagar/verificar una cita ajena → 403', async () => {
@@ -217,5 +220,37 @@ describe('Precio por especialidad (admin)', () => {
         const r = await request(app).get('/pagos').set('Authorization', `Bearer ${tAdmin}`);
         expect(r.status).toBe(200);
         expect(r.body.recaudado).toBe(60); // dos pagos aprobados de S/ 30
+    });
+});
+
+describe('Un solo registro de pago por cita (D-19)', () => {
+    test('PI-PAG-18 cerrar la ventana sin pagar y volver a pagar → una sola fila que termina PAGADA', async () => {
+        const idCita = await reservar(tJuan, '15:00:00');
+        simularMercadoPago(null);
+        const p1 = (await request(app).post('/pagos/preferencia').set('Authorization', `Bearer ${tJuan}`).send({ id_cita: idCita })).body;
+        // El paciente cerró la ventana: al pulsar «Pagar» otra vez se reutiliza el mismo pago
+        const p2 = (await request(app).post('/pagos/preferencia').set('Authorization', `Bearer ${tJuan}`).send({ id_cita: idCita })).body;
+        expect(p2.id_pago).toBe(p1.id_pago);
+
+        simularMercadoPago({ status: 'approved', monto: 30, id: 8008 });
+        await request(app).post(`/pagos/${p2.id_pago}/verificar`).set('Authorization', `Bearer ${tJuan}`);
+
+        const filas = await sql('SELECT estado FROM pagos WHERE id_cita = ?', [idCita]);
+        expect(filas).toEqual([{ estado: 'APROBADO' }]);
+        const admin = await request(app).get('/pagos').set('Authorization', `Bearer ${tAdmin}`);
+        expect(admin.body.pagos.filter((p: any) => p.id_cita === idCita)).toHaveLength(1);
+    });
+
+    test('PI-PAG-19 pagó y cerró la pestaña sin volver: al pulsar «Pagar» se detecta el pago → 409 y cita CONFIRMADA', async () => {
+        const idCita = await reservar(tJuan, '15:30:00');
+        simularMercadoPago(null);
+        await request(app).post('/pagos/preferencia').set('Authorization', `Bearer ${tJuan}`).send({ id_cita: idCita });
+        simularMercadoPago({ status: 'approved', monto: 30, id: 6006 });
+        const r = await request(app).post('/pagos/preferencia').set('Authorization', `Bearer ${tJuan}`).send({ id_cita: idCita });
+        expect(r.status).toBe(409);
+        expect(r.body.mensaje).toBe('Esta cita ya fue pagada');
+        const [c] = await sql('SELECT estado FROM citas WHERE id_cita = ?', [idCita]);
+        expect(c.estado).toBe('CONFIRMADA');
+        expect(await sql('SELECT estado FROM pagos WHERE id_cita = ?', [idCita])).toEqual([{ estado: 'APROBADO' }]);
     });
 });

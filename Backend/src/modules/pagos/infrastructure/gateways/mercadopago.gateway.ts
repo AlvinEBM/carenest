@@ -123,7 +123,9 @@ export class MercadoPagoGateway implements IPasarelaPago {
 
         const resp = await this.llamar('/checkout/preferences', {
             method: 'POST',
-            headers: { 'X-Idempotency-Key': `pago-${d.idPago}` },
+            // Clave única por intento: el mismo pago puede abrir una nueva
+            // ventana de Mercado Pago si el paciente cerró la anterior.
+            headers: { 'X-Idempotency-Key': `pago-${d.idPago}-${Date.now()}` },
             body: JSON.stringify(cuerpo),
         });
 

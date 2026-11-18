@@ -74,6 +74,29 @@ export class PagoRepository implements IPagoRepository {
         return aDominio(guardado);
     }
 
+    async obtenerIntentoAbierto(idCita: number): Promise<Pago | null> {
+        const m = await this.repo.findOne({
+            where: [
+                { id_cita: idCita, estado: 'PENDIENTE' },
+                { id_cita: idCita, estado: 'RECHAZADO' },
+                { id_cita: idCita, estado: 'CANCELADO' },
+            ],
+            order: { id_pago: 'DESC' },
+        });
+        return m ? aDominio(m) : null;
+    }
+
+    async reabrirIntento(idPago: number, monto: number): Promise<void> {
+        await this.repo.update({ id_pago: idPago }, {
+            estado: 'PENDIENTE',
+            monto: monto.toFixed(2),
+            preference_id: null,
+            payment_id: null,
+            metodo: null,
+            detalle_estado: null,
+        });
+    }
+
     async asignarPreferencia(idPago: number, preferenceId: string): Promise<void> {
         await this.repo.update({ id_pago: idPago }, { preference_id: preferenceId });
     }

@@ -24,6 +24,8 @@ function dobles(repoOver: Partial<jest.Mocked<IPagoRepository>> = {}, pasarelaOv
         existePagoAprobado: jest.fn().mockResolvedValue(false),
         crear: jest.fn().mockImplementation(async (p: Pago) => Object.assign(p, { id_pago: 77 })),
         asignarPreferencia: jest.fn().mockResolvedValue(undefined),
+        obtenerIntentoAbierto: jest.fn().mockResolvedValue(null),
+        reabrirIntento: jest.fn().mockResolvedValue(undefined),
         obtenerPorId: jest.fn().mockResolvedValue(pago()),
         aplicarResultado: jest.fn().mockResolvedValue(undefined),
         listarPorUsuario: jest.fn().mockResolvedValue([]),
@@ -88,6 +90,50 @@ describe('PagoService.crearPreferencia', () => {
         const { svc, repo } = dobles({}, { crearPreferencia: jest.fn().mockRejectedValue(new Error('timeout')) });
         expect(await svc.crearPreferencia(3, 5)).toMatchObject({ ok: false, codigo: 502 });
         expect(repo.aplicarResultado).toHaveBeenCalledWith(77, expect.objectContaining({ estado: 'CANCELADO' }));
+    });
+});
+
+describe('PagoService.crearPreferencia — un solo pago por cita (D-19)', () => {
+    test('CP-SPAG-19 ventana cerrada sin pagar → reutiliza el mismo registro, no crea otro', async () => {
+        const { svc, repo } = dobles(
+            { obtenerIntentoAbierto: jest.fn().mockResolvedValue(pago({ estado: 'PENDIENTE' })) },
+            { buscarPagoPorReferencia: jest.fn().mockResolvedValue(null) },
+        );
+        const r = await svc.crearPreferencia(3, 5);
+        expect(r).toMatchObject({ ok: true, codigo: 201, id_pago: 77 });
+        expect(repo.crear).not.toHaveBeenCalled();
+        expect(repo.reabrirIntento).toHaveBeenCalledWith(77, 30);
+    });
+
+    test('CP-SPAG-20 el intento anterior ya se pagó en Mercado Pago → lo marca APROBADO y responde 409', async () => {
+        const { svc, repo, pasarela } = dobles({ obtenerIntentoAbierto: jest.fn().mockResolvedValue(pago({ estado: 'PENDIENTE' })) });
+        expect(await svc.crearPreferencia(3, 5)).toMatchObject({ ok: false, codigo: 409, mensaje: 'Esta cita ya fue pagada' });
+        expect(repo.aplicarResultado).toHaveBeenCalledWith(77, expect.objectContaining({ estado: 'APROBADO' }));
+        expect(pasarela.crearPreferencia).not.toHaveBeenCalled();
+    });
+
+    test('CP-SPAG-21 pago anterior en proceso (pendiente de acreditar) → 409, no se cobra dos veces', async () => {
+        const { svc, pasarela } = dobles(
+            { obtenerIntentoAbierto: jest.fn().mockResolvedValue(pago({ estado: 'PENDIENTE' })) },
+            { buscarPagoPorReferencia: jest.fn().mockResolvedValue(externo({ status: 'in_process' })) },
+        );
+        expect(await svc.crearPreferencia(3, 5)).toMatchObject({ ok: false, codigo: 409 });
+        expect(pasarela.crearPreferencia).not.toHaveBeenCalled();
+    });
+
+    test('CP-SPAG-22 intento rechazado → se reabre sin consultar a la pasarela', async () => {
+        const { svc, repo, pasarela } = dobles({ obtenerIntentoAbierto: jest.fn().mockResolvedValue(pago({ estado: 'RECHAZADO' })) });
+        expect(await svc.crearPreferencia(3, 5)).toMatchObject({ ok: true, id_pago: 77 });
+        expect(pasarela.buscarPagoPorReferencia).not.toHaveBeenCalled();
+        expect(repo.reabrirIntento).toHaveBeenCalledWith(77, 30);
+    });
+
+    test('CP-SPAG-23 Mercado Pago no responde al revisar → igual permite reintentar', async () => {
+        const { svc } = dobles(
+            { obtenerIntentoAbierto: jest.fn().mockResolvedValue(pago({ estado: 'PENDIENTE' })) },
+            { buscarPagoPorReferencia: jest.fn().mockRejectedValue(new Error('timeout')) },
+        );
+        expect(await svc.crearPreferencia(3, 5)).toMatchObject({ ok: true, codigo: 201 });
     });
 });
 

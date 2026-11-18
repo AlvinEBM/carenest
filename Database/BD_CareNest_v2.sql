@@ -338,3 +338,5 @@ INSERT INTO `configuracion_sistema` (clave, valor, descripcion) VALUES
 --   rosa.fernandez@carenest.pe   → MEDICO (Obstetricia)
 --   pedro.sanchez@carenest.pe    → MEDICO (Enfermería)
 -- =================================================================
+USE calidadcitasmedicassangenaro;
+ALTER TABLE citas ADD INDEX idx_citas_horario (id_horario), DROP INDEX uk_citas_horario;

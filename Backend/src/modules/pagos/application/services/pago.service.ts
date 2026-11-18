@@ -81,9 +81,22 @@ export class PagoService {
             return { ok: false, codigo: 422, mensaje: 'La especialidad no tiene un precio válido configurado' };
         }
 
-        const pago = await this.repo.crear(
-            new Pago(0, idCita, idUsuario, cita.precio, 'PEN', 'PENDIENTE', null, null, null, null),
-        );
+        // Un solo registro de pago por cita (D-19): si ya hubo un intento
+        // (ventana cerrada sin pagar, tarjeta rechazada o error) se reutiliza
+        // en lugar de crear otra fila. Así el administrador no ve la misma
+        // cita como «pendiente» y «pagada» a la vez.
+        const previo = await this.repo.obtenerIntentoAbierto(idCita);
+        let pago: Pago;
+        if (previo) {
+            const bloqueo = await this.revisarIntentoAnterior(previo);
+            if (bloqueo) return bloqueo;
+            await this.repo.reabrirIntento(previo.id_pago, cita.precio);
+            pago = previo;
+        } else {
+            pago = await this.repo.crear(
+                new Pago(0, idCita, idUsuario, cita.precio, 'PEN', 'PENDIENTE', null, null, null, null),
+            );
+        }
 
         try {
             const preferencia = await this.pasarela.crearPreferencia({
@@ -119,6 +132,30 @@ export class PagoService {
     // ============================================================
     // 2) VERIFICAR (al volver del checkout o con el botón)
     // ============================================================
+    /**
+     * Antes de abrir otra ventana de pago, pregunta a Mercado Pago si el
+     * intento anterior ya se pagó (por ejemplo, el paciente pagó y cerró la
+     * pestaña sin volver a CareNest). Evita cobrar dos veces la misma cita.
+     */
+    private async revisarIntentoAnterior(previo: Pago): Promise<{ ok: false; codigo: number; mensaje: string } | null> {
+        if (previo.estado !== 'PENDIENTE') return null;
+        let externo: PagoExterno | null;
+        try {
+            externo = await this.pasarela.buscarPagoPorReferencia(String(previo.id_pago));
+        } catch {
+            return null; // si Mercado Pago no responde, se permite reintentar
+        }
+        if (!externo) return null;
+        const estado = await this.aplicar(previo, externo);
+        if (estado === 'APROBADO') {
+            return { ok: false, codigo: 409, mensaje: 'Esta cita ya fue pagada' };
+        }
+        if (estado === 'PENDIENTE') {
+            return { ok: false, codigo: 409, mensaje: 'Ya tienes un pago en proceso para esta cita. Espera a que se acredite.' };
+        }
+        return null;
+    }
+
     async verificarPago(idUsuario: number, idPago: number): Promise<Resultado<{ estado: string; id_cita: number }>> {
         const pago = await this.repo.obtenerPorId(idPago);
         if (!pago) {
