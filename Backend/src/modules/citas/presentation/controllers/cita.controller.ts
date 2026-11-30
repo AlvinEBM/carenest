@@ -86,7 +86,7 @@ export class CitaController {
         const idCita = Number(req.params.id);
         const idUsuario = req.jwt!.id;
 
-        if (!idCita || isNaN(idCita)) {
+        if (!idCita || Number.isNaN(idCita)) {
             return res.status(400).json({ ok: false, mensaje: 'ID de cita inválido' });
         }
 
@@ -101,7 +101,7 @@ export class CitaController {
     // PUT /citas/:id/reprogramar
     reprogramar = async (req: Request, res: Response) => {
         const idCita = Number(req.params.id);
-        if (!idCita || isNaN(idCita)) {
+        if (!idCita || Number.isNaN(idCita)) {
             return res.status(400).json({ ok: false, mensaje: 'ID de cita inválido' });
         }
         const { status, ...result } = await this.service.reprogramarCita(req.jwt!.id, idCita, req.dto as ReprogramarCitaDTO);

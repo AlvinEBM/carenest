@@ -23,8 +23,10 @@ export const REGEX_DNI = /^\d{8}$/;
 /** Celular peruano: empieza con 9 y tiene 9 dígitos en total. */
 export const REGEX_TELEFONO = /^9\d{8}$/;
 
-/** Sin espacios, una sola @, y un dominio con punto (usuario@dominio.com). */
-export const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Sin espacios, una sola @, y un dominio con punto (usuario@dominio.com).
+ *  El dominio se escribe como partes sin punto unidas por puntos: así la expresión
+ *  no tiene caminos ambiguos (sin backtracking excesivo, regla de SonarQube). */
+export const REGEX_CORREO = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 /** Al menos una letra y al menos un número (no solo letras ni solo números). */
 export const REGEX_CONTRASENA_SEGURA = /^(?=.*[A-Za-zÁÉÍÓÚáéíóúÑñÜü])(?=.*\d).+$/;

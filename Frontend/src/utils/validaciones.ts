@@ -8,7 +8,7 @@
 export const REGEX_SOLO_LETRAS = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü' ]+$/;
 export const REGEX_DNI = /^\d{8}$/;
 export const REGEX_TELEFONO = /^9\d{8}$/;
-export const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const REGEX_CORREO = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 export const CONTRASENA_MIN = 8;
 export const CONTRASENA_MAX = 50;
