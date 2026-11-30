@@ -1,0 +1,9 @@
+# CareNest: solo las páginas públicas (inicio de sesión y registro) pueden indexarse.
+# Las páginas con datos de pacientes quedan fuera de los buscadores.
+User-agent: *
+Allow: /login
+Allow: /registro
+Disallow: /paciente/
+Disallow: /medico/
+Disallow: /admision/
+Disallow: /admin/
