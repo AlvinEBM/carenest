@@ -292,7 +292,7 @@ const Stepper = ({ pasoActual }: { pasoActual: number }) => {
                             <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm
                                 ${completado ? 'bg-success text-white' : ''}
                                 ${activo ? 'bg-sky-main text-white shadow-cta' : ''}
-                                ${!completado && !activo ? 'bg-gray-200 text-mute' : ''}`}>
+                                ${!completado && !activo ? 'bg-gray-200 text-gray-600' : ''}`}>
                                 {completado ? '✓' : p.num}
                             </div>
                             <span className={`text-[11px] font-bold mt-2 ${activo ? 'text-sky-main' : 'text-mute'}`}>{p.label}</span>
@@ -468,7 +468,13 @@ const PasoCalendario = ({ medico, fechaSel, onFecha, onAtras, onContinuar }: {
                         const sinCupo = celda.reservable && celda.libres === 0;
 
                         if (!celda.reservable) {
-                            return <div key={i} className="aspect-square flex items-center justify-center text-sm text-gray-300">{dia}</div>;
+                            // Día pasado o no laborable. Antes era gris #D1D5DB (contraste 1.47:1, D-20):
+                            // ahora gris oscuro (4.8:1), tachado y con texto para el lector de pantalla.
+                            return (
+                                <div key={i} className="aspect-square flex items-center justify-center text-sm text-gray-500 line-through">
+                                    {dia}<span className="sr-only">, no disponible</span>
+                                </div>
+                            );
                         }
                         return (
                             <button key={i} onClick={() => !sinCupo && onFecha(celda.fecha)} disabled={sinCupo}
@@ -652,15 +658,15 @@ const PasoHorario = ({
                 )}
 
                 <div>
-                    <label className="block text-xs font-semibold text-ink-soft mb-2">Motivo de la consulta *</label>
-                    <textarea value={motivo} onChange={(e) => onMotivo(e.target.value)}
+                    <label htmlFor="reserva-motivo" className="block text-xs font-semibold text-ink-soft mb-2">Motivo de la consulta *</label>
+                    <textarea id="reserva-motivo" value={motivo} onChange={(e) => onMotivo(e.target.value)}
                         placeholder="Ej: Dolor de cabeza recurrente desde hace 3 días"
                         rows={3} required maxLength={500}
                         className="w-full px-4 py-3 text-sm bg-white rounded-lg border border-gray-200 focus:border-sky-main outline-none resize-none" />
                 </div>
                 <div>
-                    <label className="block text-xs font-semibold text-ink-soft mb-2">Notas adicionales (opcional)</label>
-                    <textarea value={notas} onChange={(e) => onNotas(e.target.value)}
+                    <label htmlFor="reserva-notas" className="block text-xs font-semibold text-ink-soft mb-2">Notas adicionales (opcional)</label>
+                    <textarea id="reserva-notas" value={notas} onChange={(e) => onNotas(e.target.value)}
                         placeholder="Información extra para el médico" rows={2} maxLength={1000}
                         className="w-full px-4 py-3 text-sm bg-white rounded-lg border border-gray-200 focus:border-sky-main outline-none resize-none" />
                 </div>

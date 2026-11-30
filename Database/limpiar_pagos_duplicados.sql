@@ -24,3 +24,24 @@ DELETE p FROM pagos p
 SET SQL_SAFE_UPDATES = 1;
 -- Comprobación: no debe devolver filas
 SELECT id_cita, COUNT(*) FROM pagos GROUP BY id_cita HAVING COUNT(*) > 1;
+
+USE calidadcitasmedicassangenaro;
+
+SELECT p.id_pago, p.id_cita, p.estado AS estado_pago, c.estado AS estado_cita,
+       h.fecha, h.hora
+  FROM pagos p
+  JOIN citas c    ON c.id_cita = p.id_cita
+  JOIN horarios h ON h.id_horario = c.id_horario
+ ORDER BY p.id_pago;
+ 
+ USE calidadcitasmedicassangenaro;
+
+SET SQL_SAFE_UPDATES = 0;
+
+DELETE p FROM pagos p
+  JOIN pagos a ON a.id_cita = p.id_cita AND a.estado = 'APROBADO'
+ WHERE p.estado IN ('PENDIENTE', 'RECHAZADO', 'CANCELADO');
+
+SET SQL_SAFE_UPDATES = 1;
+
+SELECT id_pago, id_cita, estado FROM pagos ORDER BY id_pago;
